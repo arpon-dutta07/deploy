@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Battle Arena</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0D0D0F;--surface:#161618;--surface2:#1E1E22;
+  --border:rgba(255,255,255,0.08);--text:#F5F4F0;
+  --muted:rgba(245,244,240,0.5);--accent:#F0C36B;
+}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+
+/* ── HEADER ── */
+header{
+  padding:48px 40px 32px;text-align:center;
+  border-bottom:1px solid var(--border);position:relative;overflow:hidden;
+}
+header::before{
+  content:'';position:absolute;top:-80px;left:50%;transform:translateX(-50%);
+  width:600px;height:260px;
+  background:radial-gradient(ellipse,rgba(240,195,107,0.13) 0%,transparent 70%);
+  pointer-events:none;
+}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(48px,7vw,88px);letter-spacing:.03em;line-height:.95;margin-bottom:14px}
+h1 span{color:var(--accent)}
+.subtitle{font-size:15px;color:var(--muted);max-width:440px;margin:0 auto;line-height:1.6}
+
+/* ── TABS / AI SELECTOR ── */
+.selector{
+  display:flex;align-items:stretch;border-bottom:1px solid var(--border);
+  background:var(--surface);overflow-x:auto;scrollbar-width:none;
+}
+.selector::-webkit-scrollbar{display:none}
+.tab{
+  flex:1;min-width:120px;padding:14px 10px 12px;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  cursor:pointer;border-bottom:3px solid transparent;
+  transition:background .15s,border-color .15s;position:relative;
+  border-right:1px solid var(--border);
+}
+.tab:last-child{border-right:none}
+.tab:hover{background:var(--surface2)}
+.tab.active{border-bottom-color:var(--accent);background:var(--surface2)}
+.tab-dot{width:8px;height:8px;border-radius:50%}
+.tab-name{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.tab-by{font-size:11px;color:var(--muted)}
+.tab-status{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.15);position:absolute;top:10px;right:10px;transition:background .3s}
+.tab-status.live{background:#22C55E;box-shadow:0 0 5px rgba(34,197,94,.6)}
+.tab-status.loading{background:var(--accent);animation:blink 1s infinite}
+.tab-status.error{background:#EF4444}
+.tab-badge{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;background:var(--accent);color:#0D0D0F;padding:2px 7px;border-radius:20px;letter-spacing:.08em;text-transform:uppercase}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── URL BAR ── */
+.url-bar{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 28px;border-bottom:1px solid var(--border);
+  background:rgba(255,255,255,.02);
+}
+.url-bar label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);flex-shrink:0}
+.url-bar input{
+  flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  border-radius:6px;padding:8px 14px;font-family:'JetBrains Mono',monospace;
+  font-size:12px;color:var(--text);outline:none;transition:border-color .2s;
+}
+.url-bar input::placeholder{color:rgba(255,255,255,.22)}
+.url-bar input:focus{border-color:rgba(255,255,255,.3)}
+.load-btn{
+  flex-shrink:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);
+  border-radius:6px;padding:8px 16px;font-family:'JetBrains Mono',monospace;
+  font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--text);
+  cursor:pointer;transition:background .15s;text-transform:uppercase;
+}
+.load-btn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.25)}
+.open-btn{
+  flex-shrink:0;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+  letter-spacing:.05em;text-transform:uppercase;background:var(--accent);color:#0D0D0F;
+  border:none;border-radius:6px;padding:8px 16px;cursor:pointer;
+  text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+  transition:opacity .15s;white-space:nowrap;
+}
+.open-btn:hover{opacity:.85}
+
+/* ── PREVIEW FRAME ── */
+.preview-wrap{
+  position:relative;
+  height:calc(100vh - 280px);
+  min-height:500px;
+  background:#fff;
+  overflow:hidden;
+}
+.preview-wrap iframe{
+  width:100%;height:100%;border:none;display:block;
+}
+/* scale trick: render at 1440px wide, scale down to fit */
+.preview-wrap.scaled iframe{
+  width:1440px;height:calc((100vh - 280px) / 0.667 * 1.5);
+  transform-origin:top left;
+  transform:scale(0.667);
+  pointer-events:all;
+}
+
+.preview-placeholder{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;
+  background:var(--bg);
+}
+.preview-placeholder .big-icon{font-size:52px;opacity:.18}
+.preview-placeholder p{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:.06em;text-align:center;max-width:240px;line-height:1.6}
+
+.preview-loading{
+  position:absolute;inset:0;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  z-index:5;opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.preview-loading.show{opacity:1;pointer-events:all}
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.1);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.preview-loading span{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:.08em}
+
+/* error state */
+.preview-error{
+  position:absolute;inset:0;background:var(--bg);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:4;
+}
+.preview-error.show{display:flex}
+.preview-error p{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:.05em;text-align:center;max-width:300px;line-height:1.7}
+.preview-error a{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:2px}
+
+/* ── SCALE TOGGLE ── */
+.view-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 28px;border-top:1px solid var(--border);background:var(--surface);
+  flex-wrap:wrap;gap:8px;
+}
+.view-bar-left{display:flex;align-items:center;gap:8px}
+.view-label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.05em}
+.toggle-group{display:flex;gap:2px;background:rgba(255,255,255,.06);border-radius:6px;padding:3px}
+.tgl{
+  font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.05em;
+  text-transform:uppercase;border:none;background:none;color:var(--muted);
+  padding:4px 10px;border-radius:4px;cursor:pointer;transition:all .15s;
+}
+.tgl.on{background:var(--accent);color:#0D0D0F}
+.site-url-display{font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(255,255,255,.3);letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">// Battle of the AIs</p>
+  <h1>AI <span>ARENA</span></h1>
+  <p class="subtitle">Compare websites built by the world's leading AI assistants — fully scrollable, side by side.</p>
+</header>
+
+<!-- AI tab selector -->
+<div class="selector" id="selector"></div>
+
+<!-- URL input bar -->
+<div class="url-bar">
+  <label>URL</label>
+  <input type="url" id="main-input" placeholder="https://example.com" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')loadCurrent()">
+  <button class="load-btn" onclick="loadCurrent()">Load</button>
+  <a class="open-btn" id="open-external" href="#" target="_blank" rel="noopener" onclick="return guardOpen(event)">↗ Open</a>
+</div>
+
+<!-- Preview -->
+<div class="preview-wrap" id="preview-wrap">
+  <div class="preview-placeholder" id="preview-placeholder">
+    <div class="big-icon">⬡</div>
+    <p>Select an AI above, paste its URL, and click Load</p>
+  </div>
+  <div class="preview-loading" id="preview-loading">
+    <div class="spinner"></div>
+    <span id="loading-text">Loading preview...</span>
+  </div>
+  <div class="preview-error" id="preview-error">
+    <div style="font-size:36px;opacity:.3">⚠</div>
+    <p>This site blocks embedding.<br>Use the <strong style="color:var(--accent)">↗ Open</strong> button above to view it in a new tab.</p>
+    <a id="error-link" href="#" target="_blank" rel="noopener">Open site directly ↗</a>
+  </div>
+  <iframe id="main-frame" title="Site preview" src="about:blank"
+    onload="onLoad()" onerror="onError()"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation-by-user-activation"
+    allow="fullscreen"></iframe>
+</div>
+
+<!-- View controls -->
+<div class="view-bar">
+  <div class="view-bar-left">
+    <span class="view-label">View</span>
+    <div class="toggle-group">
+      <button class="tgl on" id="tgl-fit" onclick="setScale('fit')">Fit</button>
+      <button class="tgl" id="tgl-full" onclick="setScale('full')">Full</button>
+    </div>
+  </div>
+  <span class="site-url-display" id="url-display">—</span>
+</div>
+
+<script>
+const AIS = [
+  { id:'gemini',   name:'Gemini',   by:'Google',    color:'#4285F4', preload:'https://atom9950.github.io/gemini-site/' },
+  { id:'claude',   name:'Claude',   by:'Anthropic', color:'#D4783A', preload:'https://atom9950.github.io/claude-site/' },
+  { id:'deepseek', name:'DeepSeek', by:'DeepSeek',  color:'#2563EB', preload:'https://atom9950.github.io/deepseek-site/' },
+  { id:'chatgpt',  name:'ChatGPT',  by:'OpenAI',    color:'#10A37F', preload:'https://atom9950.github.io/chatgpt-site/' },
+  { id:'ours',     name:'Our Site', by:'Us ★',      color:'#7C3AED', preload:'https://atom9950.github.io/our-site/', isOurs:true },
+];
+
+const state = { current: 'gemini', urls: {}, scale: 'fit' };
+AIS.forEach(a => { state.urls[a.id] = a.preload || ''; });
+
+/* ── Build tabs ── */
+function buildTabs() {
+  const sel = document.getElementById('selector');
+  AIS.forEach(ai => {
+    const t = document.createElement('div');
+    t.className = 'tab' + (ai.id === state.current ? ' active' : '');
+    t.id = 'tab-' + ai.id;
+    t.onclick = () => switchTo(ai.id);
+    t.innerHTML = `
+      <div class="tab-status" id="ts-${ai.id}"></div>
+      <div class="tab-dot" style="background:${ai.color}"></div>
+      <div class="tab-name" style="color:${ai.color}">${ai.name}</div>
+      <div class="tab-by">${ai.by}</div>
+      ${ai.isOurs ? '<span class="tab-badge">★</span>' : ''}
+    `;
+    sel.appendChild(t);
+  });
+}
+
+/* ── Switch active tab ── */
+function switchTo(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  state.current = id;
+
+  const url = state.urls[id] || '';
+  document.getElementById('main-input').value = url;
+  document.getElementById('url-display').textContent = url || '—';
+  document.getElementById('open-external').href = url || '#';
+
+  if (url) {
+    loadUrl(url);
+  } else {
+    showPlaceholder();
+  }
+}
+
+/* ── Load a URL ── */
+function loadCurrent() {
+  let url = document.getElementById('main-input').value.trim();
+  if (!url) return;
+  if (!/^https?:\/\//.test(url)) url = 'https://' + url;
+  document.getElementById('main-input').value = url;
+  state.urls[state.current] = url;
+  document.getElementById('open-external').href = url;
+  document.getElementById('url-display').textContent = url;
+  loadUrl(url);
+}
+
+function loadUrl(url) {
+  const frame = document.getElementById('main-frame');
+  const loading = document.getElementById('preview-loading');
+  const placeholder = document.getElementById('preview-placeholder');
+  const errBox = document.getElementById('preview-error');
+  const dot = document.getElementById('ts-' + state.current);
+  const errLink = document.getElementById('error-link');
+
+  placeholder.style.display = 'none';
+  errBox.classList.remove('show');
+  loading.classList.add('show');
+  dot.className = 'tab-status loading';
+  errLink.href = url;
+
+  // Set iframe src
+  frame.src = url;
+
+  // Timeout fallback — if not loaded in 12s, show error
+  clearTimeout(window._loadTimer);
+  window._loadTimer = setTimeout(() => {
+    if (dot.className.includes('loading')) {
+      onError();
+    }
+  }, 12000);
+}
+
+function onLoad() {
+  const frame = document.getElementById('main-frame');
+  // Check if it actually loaded (blank = blocked)
+  let blocked = false;
+  try {
+    // If same-origin, this works. Cross-origin will throw — meaning it DID load (not blocked)
+    const loc = frame.contentWindow.location.href;
+    if (loc === 'about:blank') { return; } // initial load
+  } catch(e) {
+    // Cross-origin — loaded successfully
+  }
+
+  clearTimeout(window._loadTimer);
+  const loading = document.getElementById('preview-loading');
+  const dot = document.getElementById('ts-' + state.current);
+  loading.classList.remove('show');
+  dot.className = 'tab-status live';
+}
+
+function onError() {
+  clearTimeout(window._loadTimer);
+  const loading = document.getElementById('preview-loading');
+  const errBox = document.getElementById('preview-error');
+  const dot = document.getElementById('ts-' + state.current);
+  loading.classList.remove('show');
+  errBox.classList.add('show');
+  dot.className = 'tab-status error';
+}
+
+function showPlaceholder() {
+  clearTimeout(window._loadTimer);
+  document.getElementById('main-frame').src = 'about:blank';
+  document.getElementById('preview-placeholder').style.display = 'flex';
+  document.getElementById('preview-loading').classList.remove('show');
+  document.getElementById('preview-error').classList.remove('show');
+  const dot = document.getElementById('ts-' + state.current);
+  dot.className = 'tab-status';
+}
+
+/* ── Scale toggle ── */
+function setScale(mode) {
+  state.scale = mode;
+  const wrap = document.getElementById('preview-wrap');
+  const frame = document.getElementById('main-frame');
+  document.getElementById('tgl-fit').classList.toggle('on', mode === 'fit');
+  document.getElementById('tgl-full').classList.toggle('on', mode === 'full');
+
+  if (mode === 'fit') {
+    wrap.classList.add('scaled');
+    // Scale to fit container width
+    const W = wrap.offsetWidth;
+    const scale = W / 1440;
+    frame.style.width = '1440px';
+    frame.style.height = (wrap.offsetHeight / scale) + 'px';
+    frame.style.transform = `scale(${scale})`;
+    frame.style.transformOrigin = 'top left';
+    frame.style.overflowY = 'hidden';
+  } else {
+    wrap.classList.remove('scaled');
+    frame.style.width = '100%';
+    frame.style.height = '100%';
+    frame.style.transform = '';
+    frame.style.overflowY = 'auto';
+  }
+}
+
+function guardOpen(e) {
+  const url = state.urls[state.current];
+  if (!url || url === '#') { e.preventDefault(); return false; }
+  return true;
+}
+
+/* ── Handle resize ── */
+window.addEventListener('resize', () => {
+  if (state.scale === 'fit') setScale('fit');
+});
+
+/* ── Init ── */
+buildTabs();
+setScale('fit');
+// Auto-load all presets — load current first
+setTimeout(() => {
+  switchTo('gemini');
+  // Pre-mark others as having URLs
+  AIS.forEach(ai => {
+    if (ai.preload) {
+      const dot = document.getElementById('ts-' + ai.id);
+      dot.className = 'tab-status loading';
+    }
+  });
+}, 100);
+</script>
+</body>
+</html>
